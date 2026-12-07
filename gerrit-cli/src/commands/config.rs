@@ -18,6 +18,10 @@ pub fn run_show() -> Result<()> {
         println!("{} (none)", "Default remote:".bold());
     }
 
+    if let Some(ref directory) = config.default.directory {
+        println!("{} {directory}", "Repository directory:".bold());
+    }
+
     if config.remotes.is_empty() {
         println!("\nNo remotes configured.");
     } else {
@@ -42,6 +46,9 @@ pub fn run_set(key: &str, value: &str) -> Result<()> {
         ["default", "remote"] => {
             config.default.remote = Some(value.to_string());
         }
+        ["default", "directory"] => {
+            config.default.directory = Some(value.to_string());
+        }
         ["remotes", name, "url"] => {
             config
                 .remotes
@@ -58,7 +65,7 @@ pub fn run_set(key: &str, value: &str) -> Result<()> {
         }
         _ => {
             anyhow::bail!(
-                "Unknown config key: {key}. Valid keys: default.remote, remotes.<name>.url, remotes.<name>.username"
+                "Unknown config key: {key}. Valid keys: default.remote, default.directory, remotes.<name>.url, remotes.<name>.username"
             );
         }
     }
@@ -84,6 +91,7 @@ pub fn run_init() -> Result<()> {
     let mut config = Config::load()?;
     config.default = DefaultConfig {
         remote: Some(remote_name.clone()),
+        directory: config.default.directory.clone(),
     };
     config.remotes.insert(
         remote_name,

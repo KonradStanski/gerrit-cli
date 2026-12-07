@@ -14,6 +14,8 @@ pub struct Config {
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 pub struct DefaultConfig {
     pub remote: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directory: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
@@ -97,6 +99,26 @@ pub fn resolve_base_url(cli_url: Option<&str>) -> Result<String> {
     )
 }
 
+/// Resolve the repository output folder from a CLI value, environment, or config.
+pub fn resolve_directory(cli_directory: Option<&str>) -> Result<PathBuf> {
+    let env_directory = std::env::var("GERRIT_DIRECTORY").ok();
+    let directory = if let Some(directory) = cli_directory.or(env_directory.as_deref()) {
+        directory.to_string()
+    } else {
+        Config::load()?
+            .default
+            .directory
+            .unwrap_or_else(|| ".".to_string())
+    };
+    let path = if directory == "~" || directory.starts_with("~/") {
+        let home = std::env::var("HOME").context("Could not determine HOME directory")?;
+        PathBuf::from(home).join(directory.strip_prefix("~/").unwrap_or(""))
+    } else {
+        PathBuf::from(directory)
+    };
+    Ok(std::env::current_dir()?.join(path))
+}
+
 /// Resolve username, trying:
 /// 1. GERRIT_USERNAME env var
 /// 2. Config file
@@ -151,9 +173,7 @@ pub fn resolve_password(url: &str, username: &str) -> Result<String> {
     eprintln!("Opening {creds_url}");
     eprintln!("Generate an HTTP password and paste it here.\n");
 
-    let _ = std::process::Command::new("open")
-        .arg(&creds_url)
-        .spawn();
+    let _ = std::process::Command::new("open").arg(&creds_url).spawn();
 
     eprint!("HTTP password: ");
     std::io::Write::flush(&mut std::io::stderr())?;
@@ -221,9 +241,8 @@ fn git_credential_approve(url: &str, username: &str, password: &str) -> Result<(
     let host = parsed.host_str().unwrap_or("");
     let protocol = parsed.scheme();
 
-    let input = format!(
-        "protocol={protocol}\nhost={host}\nusername={username}\npassword={password}\n\n"
-    );
+    let input =
+        format!("protocol={protocol}\nhost={host}\nusername={username}\npassword={password}\n\n");
 
     let mut child = Command::new("git")
         .args(["credential", "approve"])
@@ -325,4 +344,29 @@ fn extract_project_from_url(remote_url: &str) -> Option<String> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn existing_configs_do_not_require_a_repository_directory() {
+        let config: Config = toml::from_str("[default]\nremote = 'work'\n").unwrap();
+        assert_eq!(config.default.remote.as_deref(), Some("work"));
+        assert!(config.default.directory.is_none());
+    }
+
+    #[test]
+    fn repository_directory_round_trips_alongside_existing_remotes() {
+        let source = "[default]\nremote = 'work'\ndirectory = '~/repos'\n[remotes.work]\nurl = 'https://review.example'\nusername = 'user'\n";
+        let config: Config = toml::from_str(source).unwrap();
+        let saved = toml::to_string(&config).unwrap();
+        let config: Config = toml::from_str(&saved).unwrap();
+        assert_eq!(config.default.directory.as_deref(), Some("~/repos"));
+        assert_eq!(
+            config.remote(None).unwrap().url.as_deref(),
+            Some("https://review.example")
+        );
+    }
 }

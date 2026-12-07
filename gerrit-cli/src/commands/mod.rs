@@ -10,3 +10,4 @@ pub mod push;
 pub mod review;
 pub mod show;
 pub mod submit;
+pub mod sync;

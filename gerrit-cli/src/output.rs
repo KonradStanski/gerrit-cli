@@ -242,18 +242,14 @@ pub fn print_comments(comments: &std::collections::HashMap<String, Vec<gerrit_ap
 }
 
 /// Format a projects map as a table for terminal output.
-pub fn print_projects_table(
-    projects: &std::collections::HashMap<String, gerrit_api::ProjectInfo>,
-) {
+pub fn print_projects_table(projects: &std::collections::HashMap<String, gerrit_api::ProjectInfo>) {
     if projects.is_empty() {
         println!("No projects found.");
         return;
     }
 
     // Check if any entry signals more results
-    let has_more = projects
-        .values()
-        .any(|p| p.more_projects == Some(true));
+    let has_more = projects.values().any(|p| p.more_projects == Some(true));
 
     // Sort by project name
     let mut entries: Vec<_> = projects.iter().collect();

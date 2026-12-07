@@ -63,6 +63,7 @@ gerrit review 12345 --code-review 1 --message "LGTM"
 | `gerrit abandon <change>` | | Abandon a change |
 | `gerrit projects` | | List projects on the Gerrit server |
 | `gerrit clone <project>` | | Clone a project with hooks pre-configured |
+| `gerrit sync [instance] [directory]` | | Select repositories to clone or pull in parallel |
 | `gerrit install-hooks` | | Install Gerrit commit-msg hook into current repo |
 | `gerrit config` | | Manage CLI configuration |
 
@@ -94,6 +95,44 @@ gerrit clone my/project my-dir
 # Clone over HTTPS instead of SSH
 gerrit clone my/project --http
 ```
+
+### `gerrit sync`
+
+```sh
+# Use the usual --url, GERRIT_URL, saved config, or Git remote detection
+gerrit sync
+
+# Pass the instance and output folder directly
+gerrit sync ssh://review.example.com:29418 ~/repos
+
+# Or use flags, with an initial name filter and four workers
+gerrit --url https://review.example.com sync --directory ~/repos --filter "team service" --jobs 4
+
+# Save a default output folder (otherwise the current directory is used)
+gerrit config set default.directory ~/repos
+GERRIT_DIRECTORY=~/repos gerrit sync
+```
+
+The output folder is resolved from `--directory` (alias `--output`) or the
+second positional argument, then `GERRIT_DIRECTORY`, then `default.directory`
+in the config file, then the current directory. An explicit instance or `--url`
+overrides instance auto-detection. SSH URLs retain their port; HTTPS URLs use
+SSH port 29418. Use `--ssh-port` to override it. SSH authentication follows the
+usual username configuration and SSH keys; no HTTP password is needed.
+
+Use `j`/`k` or arrows to move, `x` or Space to select, `/` to edit the name
+filter, then Enter to keep the filter. Matching ignores case and includes all
+space-separated words. Selections survive filter changes. `a` toggles all
+visible repositories. Enter clones or updates the selected repositories, and
+`q` or Escape cancels.
+
+Missing repositories are cloned over SSH into their full Gerrit paths: for
+example, `team/tools/service` goes into `<directory>/team/tools/service`.
+Existing checkouts at those paths use `git pull --ff-only`, preserving local
+work. Flat checkouts from other tools are not moved or reused. Eight workers
+run by default; selected parent repositories finish before their nested projects
+start. A different origin is never pulled as the selected project. A failed
+repository is reported while the other selected repositories continue.
 
 ### `gerrit projects`
 

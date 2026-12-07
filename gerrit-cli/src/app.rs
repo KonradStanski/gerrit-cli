@@ -156,6 +156,37 @@ pub enum Commands {
         http: bool,
     },
 
+    /// Select repositories interactively, then clone or pull them in parallel
+    Sync {
+        /// Gerrit instance (overrides environment, config, and auto-detection)
+        #[arg(conflicts_with = "url")]
+        instance: Option<String>,
+
+        /// Output folder (also available as --directory)
+        directory: Option<String>,
+
+        /// Output folder (overrides GERRIT_DIRECTORY and default.directory)
+        #[arg(
+            short = 'd',
+            long = "directory",
+            visible_alias = "output",
+            conflicts_with = "directory"
+        )]
+        output_directory: Option<String>,
+
+        /// Initial name filter (case-insensitive, space-separated words)
+        #[arg(short, long)]
+        filter: Option<String>,
+
+        /// Number of parallel Git operations
+        #[arg(short, long, default_value_t = 8, value_parser = clap::value_parser!(u8).range(1..=64))]
+        jobs: u8,
+
+        /// SSH port (defaults to the SSH URL's port, or 29418)
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        ssh_port: Option<u16>,
+    },
+
     /// Manage CLI configuration
     Config {
         #[command(subcommand)]

@@ -10,6 +10,7 @@ path = "src/main.rs"
 [dependencies]
 gerrit-api = { path = "../gerrit-api" }
 clap = { version = "4", features = ["derive"] }
+crossterm = "0.28"
 anyhow = "1"
 colored = "3"
 dirs = "6"

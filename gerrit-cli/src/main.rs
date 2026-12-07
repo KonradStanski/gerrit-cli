@@ -48,6 +48,26 @@ fn main() -> Result<()> {
             commands::clone::run(&base_url, project, directory.as_deref(), *http)?;
         }
 
+        Commands::Sync {
+            instance,
+            directory,
+            output_directory,
+            filter,
+            jobs,
+            ssh_port,
+        } => {
+            let base_url = config::resolve_base_url(cli.url.as_deref().or(instance.as_deref()))?;
+            let directory =
+                config::resolve_directory(output_directory.as_deref().or(directory.as_deref()))?;
+            commands::sync::run(
+                &base_url,
+                &directory,
+                filter.as_deref().unwrap_or(""),
+                *jobs,
+                *ssh_port,
+            )?;
+        }
+
         // Commands that need a Gerrit client
         cmd => {
             let client = build_client(cli.url.as_deref())?;
@@ -103,13 +123,17 @@ fn main() -> Result<()> {
                 Commands::Abandon { change, message } => {
                     commands::abandon::run(&client, change, message.as_deref())?;
                 }
-                Commands::Projects { filter, regex, number } => {
+                Commands::Projects {
+                    filter,
+                    regex,
+                    number,
+                } => {
                     commands::projects::run(&client, filter.as_deref(), regex.as_deref(), *number)?;
-
                 }
                 Commands::Push { .. }
                 | Commands::Config { .. }
                 | Commands::InstallHooks
+                | Commands::Sync { .. }
                 | Commands::Clone { .. } => unreachable!(),
             }
         }
